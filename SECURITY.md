@@ -298,26 +298,23 @@ What a consumer needs to know:
 The advisory was published on 2026-10-23, after 0.5.2 was tagged on
 2026-10-22, so the fix could not have shipped in 0.5.2.
 
-**RUSTSEC-2026-0387 — `crypto-bigint` — waived, not fixed.**
+**RUSTSEC-2026-0387 — `crypto-bigint` — fixed, not waived.**
 
 `crypto-bigint 0.5.5` has a constant-time regression in its `u128`
-operations. It is reached through `jsonwebtoken`'s `rust_crypto`
-backend → `p256`/`p384` → `ecdsa` → `elliptic-curve`, and no upgrade
-path exists: the fix sits behind `p256`/`p384 0.14`, which
-`jsonwebtoken 11.1.0`'s caret requirements do not admit.
+operations. It was reached through `jsonwebtoken`'s `rust_crypto`
+backend → `p256`/`p384` → `ecdsa` → `elliptic-curve`, and at the time it
+was waived, no upgrade path existed: the fix sits behind `p256`/`p384
+0.14`, which `jsonwebtoken 11.1.0`'s caret requirements did not admit.
 
-It is unreachable from this code. The only path to `elliptic-curve` is
-ECDSA *verification*, which runs on the public key, the message hash
-and the signature's own `r` and `s` — no secret scalar reaches the
-affected operations. The signing path is the reachable one and this
-crate has no path to it: `jsonwebtoken`'s `EllipticCurveKeyParameters`
-carries only `kty`, `crv`, `x` and `y`, so a JWK has no field in which
-to carry a private scalar.
+It is fixed as of `jsonwebtoken 12.0.0`, which admits `p256`/`p384 0.14`
+and pulls `crypto-bigint 0.7.11` — past the 0.7.6 fix. The same bump
+moves `rsa` to 0.10, clearing RUSTSEC-2023-0071 (the Marvin Attack),
+and `ed25519-dalek` to 3, which pulls `curve25519-dalek 5.1.0` — past
+RUSTSEC-2026-0620, the AVX-512 scalar multiplication bug.
 
-The waiver and its full reasoning live in
-[`deny.toml`](https://github.com/greysquirr3l/protocol-droid/blob/main/deny.toml),
-which is the single list of accepted advisories. It should be re-read
-whenever `jsonwebtoken` or `rsa` changes, not waited on a schedule.
+[`deny.toml`](https://github.com/greysquirr3l/protocol-droid/blob/main/deny.toml)
+carries no advisory waivers at all. The waiver that lived there and its
+full reasoning are recorded in the 0.8.0 changelog.
 
 ## Acknowledgements
 
