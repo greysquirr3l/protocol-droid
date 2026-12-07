@@ -101,12 +101,21 @@ fn claims_json() -> serde_json::Value {
     })
 }
 
+/// The signing key.
+///
+/// `jsonwebtoken` 12 made `from_secret` fallible — an empty secret is now a
+/// key error rather than a key that silently verifies nothing — so every
+/// fixture builds it through here and lets `?` carry the failure.
+fn signing_key() -> Result<EncodingKey, Failure> {
+    Ok(EncodingKey::from_secret(SECRET)?)
+}
+
 /// A token signed with [`SECRET`], carrying `claims`.
 fn signed(claims: &serde_json::Value) -> Result<String, Failure> {
     Ok(encode(
         &Header::new(Algorithm::HS256),
         claims,
-        &EncodingKey::from_secret(SECRET),
+        &signing_key()?,
     )?)
 }
 
@@ -114,7 +123,7 @@ fn signed(claims: &serde_json::Value) -> Result<String, Failure> {
 fn signed_named(claims: &serde_json::Value, kid: &str) -> Result<String, Failure> {
     let mut header = Header::new(Algorithm::HS256);
     header.kid = Some(kid.to_owned());
-    Ok(encode(&header, claims, &EncodingKey::from_secret(SECRET))?)
+    Ok(encode(&header, claims, &signing_key()?)?)
 }
 
 /// A header naming [`KID`] and using `alg`.
@@ -564,7 +573,7 @@ async fn a_token_carrying_its_own_key_is_refused() -> Result<(), Failure> {
     let mut header = Header::new(Algorithm::HS256);
     header.kid = Some(KID.to_owned());
     header.jwk = Some(own);
-    let token = encode(&header, &claims_json(), &EncodingKey::from_secret(SECRET))?;
+    let token = encode(&header, &claims_json(), &signing_key()?)?;
 
     assert!(matches!(
         source.claims(&token).await,
@@ -582,7 +591,7 @@ async fn a_token_with_a_crit_header_is_refused() -> Result<(), Failure> {
     let mut header = Header::new(Algorithm::HS256);
     header.kid = Some(KID.to_owned());
     header.crit = Some(vec!["urn:example:not-understood".to_owned()]);
-    let token = encode(&header, &claims_json(), &EncodingKey::from_secret(SECRET))?;
+    let token = encode(&header, &claims_json(), &signing_key()?)?;
 
     assert!(matches!(
         source.claims(&token).await,
