@@ -54,6 +54,17 @@ path = "src/bin/rmcp_stdio_server.rs"
 # silent upgrade; the new versions go through the same tests and the
 # same `ALLOWLIST.md` discipline as the conformance suite pin.
 #
+# The pin was refreshed 3.5.1 -> 3.12.1 to clear three advisories in the
+# fixture's own dependency graph, which the CI `supply chain` job scans
+# with `--locked`: RUSTSEC-2026-0457 (OAuth client SSRF filter checks host
+# strings, not resolved addresses), RUSTSEC-2026-0461 (unbounded tool
+# schema cache in the Streamable HTTP server transport) and
+# RUSTSEC-2026-0462 (unbounded response body buffering in the Streamable
+# HTTP clients). All three are fixed in 3.9.0; the refresh went to 3.12.1
+# because a pin that has just been moved is worth moving past the minimum
+# that fixes a bug. The interop API this crate uses did not move, and both
+# matrix tests pass unchanged.
+#
 # Features are the minimum the matrix needs:
 # - `server` brings in `ToolRouter`, `#[tool_router]`, `#[tool_handler]`,
 #   `ServerHandler`, and the schemars dep that the `#[tool]` macro
@@ -62,14 +73,14 @@ path = "src/bin/rmcp_stdio_server.rs"
 # - `transport-io` brings in `transport::io::stdio()`, the only
 #   transport the cross-test's stdio leg needs. Without it the
 #   module is `cfg`-ed out and the import fails.
-rmcp = { version = "=3.5.1", default-features = false, features = [
+rmcp = { version = "=3.12.1", default-features = false, features = [
     "server",
     "client",
     "macros",
     "transport-io",
     "transport-child-process",
 ] }
-rmcp-macros = "=3.5.1"
+rmcp-macros = "=3.12.1"
 
 # Path dep, not workspace dep, so the interop crate is independent of
 # the workspace's resolver. The path is the relative route from this
