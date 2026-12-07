@@ -30,102 +30,38 @@ yanked = "deny"
 # Crates with no repository and no releases are how the `left-pad` incidents
 # happen. The workspace itself is exempt via `unmaintained = "workspace"`.
 unmaintained = "workspace"
-# One entry, and the reasoning is the point — do not add a second without the
-# same kind of argument.
+# No entries, and that is a fact about the graph rather than an omission.
 #
-# RUSTSEC-2023-0071 (CVE-2023-49092, the "Marvin Attack") on `rsa 0.9.10`,
-# reached through `jsonwebtoken`'s `rust_crypto` backend. Upstream marks
-# `patched = []` *intentionally* (RustCrypto/RSA#626): the crypto-bigint
-# migration did not close it, and the remaining work is implicit rejection and
-# default-path blinding. There is no version to upgrade to, so this ignore does
-# not expire on a schedule and must be re-read whenever `jsonwebtoken` or `rsa`
-# changes.
+# It was not always empty. Two waivers lived here for months, and both were
+# retired by the same bump — `jsonwebtoken` 11.1.0 -> 12.0.0 — which moved
+# `rsa` to 0.10, `p256`/`p384` to 0.14 and `ed25519-dalek` to 3. That in turn
+# moved `crypto-bigint` to 0.7.11 and `curve25519-dalek` to 5.1.0, which is
+# what the two entries were waiting for:
 #
-# Why the vulnerable path is unreachable here: Marvin's threat model is RSA
-# operations performed *with a private key* — the paper's own wording is
-# "RSA decryption and signing operations... performed with the private key". It
-# recovers that key from how long the operation takes. This crate never does
-# either: the JWKS source calls `DecodingKey::from_jwk` and verifies a signature,
-# which is a public-key operation, and `JwtSource` has no path that accepts a
-# private key at all — the key set is fetched over HTTP from the authorization
-# server's published `jwks_uri` and is never writable by a peer.
+#   RUSTSEC-2023-0071 (the "Marvin Attack") on `rsa 0.9.10`. The waiver said
+#   it would be retired by "a `jsonwebtoken` release that admits `p256` /
+#   `p384` 0.14" — 12.0.0 is that release, and it carries `rsa ^0.10`, whose
+#   0.10 series includes the crypto-bigint migration and the constant-time
+#   mitigations recommended in draft-irtf-cfrg-rsa-guidance.
 #
-# Stated precisely, because the weaker version of this argument is wrong. The
-# remaining side channels live in `rsa`'s de-padding, which is shared with the
-# verification path, so this is not "the buggy code is not linked in". It is
-# that the oracle Marvin needs has to leak *private key material*, and
-# verification has none to leak. An oracle about a candidate signature is not
-# the same attack as an oracle about the key.
+#   RUSTSEC-2026-0387 on `crypto-bigint 0.5.5`. The waiver said the graph
+#   "cannot reach a fixed `crypto-bigint` without an upstream release that has
+#   not happened" — that release is `jsonwebtoken` 12.0.0, and it pulls
+#   `crypto-bigint` 0.7.11, past the 0.7.6 fix.
 #
-# What this buys is a tracked, reasoned exception rather than a silent one. If a
-# token source is ever added that accepts a caller-supplied PEM private key
-# (client credentials, an mTLS-bound AS), this entry stops being true and must be
-# revisited. The upstream tracking issue is RustCrypto/RSA#626; the fix is an
-# API redesign (implicit rejection, #680, and default-path blinding, #702), so
-# this should be re-checked on every `jsonwebtoken` or `rsa` bump rather than
-# waited on a schedule.
+# The interesting part is that the fix was not a workaround: the graph
+# collapsed rather than shifted. The old `rsa` 0.9 line dragged `num-bigint-dig`,
+# `pkcs1` 0.7, `pkcs8` 0.10, `spki` 0.7 and `rand` 0.8 into the build, and the
+# old `p256`/`p384` 0.13 line dragged a second `sha2` 0.10, a second `hmac`
+# 0.12, a second `digest` 0.10 and a second `syn` 2 alongside it. All of that
+# went away: `cargo tree -d` now shows one `sha2`, one `hmac`, one `digest` and
+# one `crypto-common`, and the `bans` section below lost six skip entries
+# because the duplicates they described stopped existing.
 #
-# RUSTSEC-2026-0387 on `crypto-bigint 0.5.5`, reached the same way and for a
-# related reason. `jsonwebtoken`'s `rust_crypto` backend pulls `p256` and
-# `p384`, which pull `ecdsa` and `elliptic-curve`, which pin `crypto-bigint`
-# to the 0.5 line.
-#
-# There is no upgrade path from here. The advisory is fixed in 0.7.6, and
-# `crypto-bigint` 0.7 lives behind `elliptic-curve` 0.14, which lives behind
-# `p256`/`p384` 0.14 — and `jsonwebtoken` 11.1.0 requires `p256 ^0.13.2` and
-# `p384 ^0.13.0`, which are caret requirements that do not admit 0.14. Bumping
-# `jsonwebtoken` does not help either: 11.1.0 is the latest release, and its
-# `master` still requires the same 0.13 pins. So the graph cannot reach a
-# fixed `crypto-bigint` without an upstream release that has not happened.
-# This is the same shape as the `rsa` entry above, and the same remedy: a
-# reasoned exception, re-read on every `jsonwebtoken` bump.
-#
-# Why the vulnerable path is unreachable here. The advisory lists four affected
-# operation families — subtraction, zero counting, division, and Montgomery
-# multiplication — plus two named APIs, `UintRef` equality and
-# `BoxedMontyForm::invert`. The two named APIs do not exist in 0.5.5 at all:
-# `UintRef` there is `der::asn1::UintRef`, a DER encoding helper with nothing to
-# do with the equality this advisory is about, and 0.5.5 has no
-# `BoxedMontyForm` (its `boxed` module holds only `BoxedUint`). The four
-# operation families do exist, and upstream's fix for them is a rewrite of
-# `word::trailing_zeros`/`leading_zeros` and the borrow-carry helpers.
-#
-# That rewrite is what makes the reachability argument necessary rather than
-# sufficient on its own, so the argument is about secrets, not about code
-# shapes. `elliptic-curve` 0.13 is the ECDSA *verification* path, and ECDSA
-# verification operates on the public key, the message hash, and the signature's
-# own `r` and `s` — all of them are inputs the verifier was handed by the peer
-# that sent the token. There is no secret scalar in that computation. The
-# affected operations are reached with values an attacker already chose, so a
-# timing difference reveals nothing an attacker does not already know.
-#
-# The "public key" half is not an assumption about the peer being honest. The
-# key arrives as a JWK, and `jsonwebtoken`'s `EllipticCurveKeyParameters` has
-# exactly three fields — `kty`, `crv`, and the `x` and `y` coordinates. There
-# is no field for a private scalar, so a JWKS cannot carry one even if its
-# publisher wanted to send one, and `DecodingKey::from_jwk` has nothing to build
-# one from. The only way a secret reaches `elliptic-curve` here would be a
-# signing key, and this crate has no code path that accepts one.
-#
-# This is the same shape as the Marvin argument above, and it is worth being
-# precise about where the two differ. Marvin leaks *private key material* out of
-# an RSA private-key operation, and there is none here because the JWKS source
-# calls `DecodingKey::from_jwk` and has no path that accepts a private key. This
-# advisory is about constant-time regressions inside `crypto-bigint` itself, so
-# "the code is linked in" is true and is not the argument. The argument is that
-# the values flowing through the affected operations are public.
-#
-# What would retire this entry: a `jsonwebtoken` release that admits `p256` /
-# `p384` 0.14, at which point `crypto-bigint` 0.7.6+ enters the graph and the
-# upgrade becomes available and mandatory. Also, a signing path: if this crate
-# ever gains a way to *produce* an ECDSA signature with a private key — a
-# self-issued token, an mTLS client certificate, a client-credentials grant
-# that signs — then secret scalars reach `elliptic-curve` and this entry stops
-# being true. The same trigger retires the `rsa` entry above.
-ignore = [
-    { id = "RUSTSEC-2023-0071", reason = "rsa 0.9.10 Marvin Attack timing leak; no upstream fix exists and this crate only ever verifies RSA signatures with public keys, never decrypts or uses a private key, so the vulnerable path is unreachable" },
-    { id = "RUSTSEC-2026-0387", reason = "crypto-bigint 0.5.5 constant-time leaks, reached only through elliptic-curve's ECDSA verification; no upgrade path exists while jsonwebtoken pins p256/p384 0.13, and this crate never signs with an ECDSA key, so no secret integer reaches the affected operations" },
-]
+# Do not add an entry here without the same kind of argument: name the
+# RUSTSEC identifier, say why the advisory is not reachable from this code,
+# and state the condition that would retire it.
+ignore = []
 
 [licenses]
 version = 2
@@ -188,16 +124,8 @@ deny = []
 skip = [
     { crate = "windows-sys", versions = ["0.52", "0.61"], reason = "two unrelated upstreams: 0.52 via errno (rustix, under the dev-only insta -> tempfile chain) and 0.61 via mio (tokio). Neither edge is ours to choose, and a version bump in either is the only way this resolves" },
     { crate = "base64", versions = ["0.22", "0.23"], reason = "two unrelated upstreams: 0.22 via reqwest's own encoding path and 0.23 via hyper-util (axum, and the tls stack reqwest shares with it) plus ureq (xtask). reqwest 0.12 pins its own major, and neither edge is ours to choose" },
-    { crate = "syn", versions = ["2.0", "3.0"], reason = "two unrelated upstreams: 3.0 via clap_derive (every CLI surface) and 2.0 via zeroize_derive, reached through the ES256 path (jsonwebtoken -> p256 -> ecdsa -> elliptic-curve -> crypto-bigint -> zeroize). clap 4.6 pins syn 3 and the RustCrypto stack pins syn 2; neither edge is ours to choose, and the conflict only surfaces because a *non-dev* crypto path now pulls syn 2" },
-    { crate = "digest", versions = ["0.10", "0.11"], reason = "sha2 0.11 (workspace, 1.98 MSRV-clean) pairs with digest 0.11, while the rest of the RustCrypto stack transitively reached from jsonwebtoken (ecdsa 0.16, p256/p384 0.13) still pins digest 0.10. The digest crate's MSRV policy lets both majors coexist in one graph; bumping the rest of the stack to digest 0.11 is its own audit and outside the scope of a single sha2 bump" },
-    { crate = "block-buffer", versions = ["0.10", "0.12"], reason = "follows the digest pair: block-buffer 0.10 ships under digest 0.10 (RustCrypto 0.16 / 0.13 stack) and block-buffer 0.12 ships under digest 0.11 (sha2 0.11). One compile-time duplicate of an 8-KB block-iteration crate; resolves only when the rest of the RustCrypto stack catches up" },
-    { crate = "crypto-common", versions = ["0.1", "0.2"], reason = "follows the digest pair: crypto-common 0.1 under digest 0.10 and crypto-common 0.2 under digest 0.11. The crate is a trait-only abstraction; the duplicate is symbol-level not behaviour-level" },
-    { crate = "const-oid", versions = ["0.9", "0.10"], reason = "follows the der / spki pair: const-oid 0.9 under der 0.7 (RustCrypto 0.16 / 0.13 stack via jsonwebtoken) and const-oid 0.10 under der 0.8 / spki 0.8 (sha2 0.11's transitive). The crate is a const OID parser; the duplicate is symbol-level" },
-    { crate = "cpufeatures", versions = ["0.2", "0.3"], reason = "follows the sha2 pair: cpufeatures 0.2 under sha2 0.10 (RustCrypto 0.16 / 0.13 stack via jsonwebtoken) and cpufeatures 0.3 under sha2 0.11. The crate is a build-script-only CPU feature probe; the duplicate is build-time not runtime" },
-    { crate = "sha2", versions = ["0.10", "0.11"], reason = "in transition: workspace pins sha2 0.11 (protocol-droid-schema manifest digests, protocol-droid PKCE) while the RustCrypto 0.16 / 0.13 stack reached through jsonwebtoken (p256, p384, ed25519-dalek) still pins sha2 0.10. The duplicate is the cost of one sha2 bump; resolves when the rest of the RustCrypto stack catches up to digest 0.11 / sha2 0.11, which is its own audit" },
-    { crate = "hmac", versions = ["0.12", "0.13"], reason = "follows the digest pair: protocol-droid seals SEP-2322 requestState with hmac 0.13 over sha2 0.11 (digest 0.11), while hkdf 0.12 under elliptic-curve 0.13 (jsonwebtoken -> p256/p384) still pins hmac 0.12 on digest 0.10. Choosing 0.12 here would instead duplicate sha2's whole digest-0.10 line for a second consumer; resolves with the rest of the RustCrypto stack" },
-    { crate = "getrandom", versions = ["0.2", "0.3", "0.4"], reason = "in transition: workspace pins getrandom 0.4 (protocol-droid IdSource, OsSecrets) while the RustCrypto 0.16 / 0.13 stack reached through jsonwebtoken (rand_core 0.6 -> getrandom 0.2) still pins 0.2, and transitive dev-only deps (fastrand 2 -> getrandom 0.3) sit in the middle. Resolves when the rest of the stack catches up to rand 0.9 / getrandom 0.4, which is its own audit" },
-    { crate = "rand_core", versions = ["0.6", "0.10"], reason = "follows the getrandom transition: proptest 1.12 moved to rand 0.10 (rand_core 0.10) for property tests, while the RustCrypto 0.16 / 0.13 stack reached through jsonwebtoken (p256, p384) still pins rand_core 0.6. rand_core is a trait-and-integer surface with no shared ABI, so the duplicate is symbol-level; resolves when the RustCrypto stack reaches rand 0.10, which is its own audit. Dev-only edge — the 0.10 line is reached from proptest, not from anything the crates publish" },
+    { crate = "syn", versions = ["2.0", "3.0"], reason = "two unrelated upstreams: 3.0 via clap_derive (every CLI surface) and 2.0 via zeroize_derive, reached through the crypto path (jsonwebtoken -> ed25519-dalek -> curve25519-dalek -> digest -> block-buffer -> zeroize). clap 4.6 pins syn 3 and zeroize_derive pins syn 2; neither edge is ours to choose, and the conflict only surfaces because a *non-dev* crypto path pulls syn 2" },
+    { crate = "getrandom", versions = ["0.2", "0.3", "0.4"], reason = "three unrelated upstreams: 0.4 is the workspace pin (protocol-droid IdSource, OsSecrets), 0.2 is reached through ring -> rustls -> hyper-rustls -> reqwest's TLS stack, and 0.3 through ahash under jsonschema, which is a dev-only dependency. No edge of this is ours to choose; each upstream pins its own major" },
 ]
 skip-tree = []
 

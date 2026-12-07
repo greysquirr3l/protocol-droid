@@ -216,7 +216,19 @@ serde_json = { version = "1.0.151", features = ["raw_value"] }
 # aws-lc-rs needs cmake plus NASM on some of them. The pure-Rust backend is
 # portable by construction, and every algorithm MCP deployments actually use
 # (RS256/384/512, ES256, HS256) is implemented by it.
-jsonwebtoken = { version = "11.1.0", default-features = false, features = [
+#
+# The 12.0.0 bump is a security one, and it retires two `deny.toml` waivers
+# at the same time. It moves `ed25519-dalek` to 3, which moves
+# `curve25519-dalek` to 5.1.0 — past RUSTSEC-2026-0620, the AVX-512 scalar
+# multiplication bug that affected every version up to 5.0.0. It also moves
+# `rsa` to 0.10 (RUSTSEC-2023-0071, the Marvin Attack, whose fix shipped in
+# 0.10.0) and `p256`/`p384` to 0.14, which pulls `crypto-bigint` 0.7.6+
+# (RUSTSEC-2026-0387).
+#
+# The API changed in two places that this crate touches: `from_secret` and
+# `from_base64_secret` now return a `Result` instead of a key, and `decode`
+# returns the claims directly rather than through `TokenData`.
+jsonwebtoken = { version = "12.0.0", default-features = false, features = [
     "rust_crypto",
 ] }
 # The OS CSPRNG for `RandomIds`. Already in the graph through `rsa`, declared
