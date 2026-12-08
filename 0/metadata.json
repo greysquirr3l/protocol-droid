@@ -1,0 +1,42 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "01M9ASK2KS2Y1FATYFA3EXM29C",
+  "session_id": "b83cb783-8f70-40a6-8eb7-97a448ee7cc8",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-08T12:20:57.012722Z",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "site/pnpm-lock.yaml",
+    "site/pnpm-workspace.yaml"
+  ],
+  "agent": "Copilot CLI",
+  "model": "MiniMax-M3.1-Flash",
+  "turn_id": "f49a9726be32",
+  "checkpoint_transcript_start": 2155,
+  "transcript_lines_at_start": 2155,
+  "compact_transcript_start": 200,
+  "token_usage": {
+    "input_tokens": 0,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 0,
+    "output_tokens": 0,
+    "api_call_count": 0
+  },
+  "redaction": {
+    "replacements": 3,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 1,
+      "credentialed_uri": 0,
+      "entropy": 2,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 1
+  }
+}
