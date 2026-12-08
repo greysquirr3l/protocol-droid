@@ -9,6 +9,96 @@ checked against the code rather than taken on the changelog's word.
 
 ## [Unreleased]
 
+## [0.8.1] — 2026-12-08
+
+A patch. Nothing a consumer writes changes: no API moved, no behaviour moved,
+no feature gate moved. What this release carries is the dependency work, and
+most of it is security fixes that were blocking every open pull request.
+
+### Security
+
+- **The `deny.toml` advisory waivers are gone, and the advisories they
+  covered are fixed rather than tolerated.** (`2e4bfa3e`, `Cargo.toml`,
+  `deny.toml`) This project carried two entries: RUSTSEC-2023-0071, the
+  Marvin Attack timing leak on `rsa 0.9.10`, and RUSTSEC-2026-0387, the
+  constant-time regressions in `crypto-bigint 0.5.5`. Both were reachable
+  only through `jsonwebtoken`'s `rust_crypto` backend, and both entries named
+  the release that would retire them — a `jsonwebtoken` that admits
+  `p256`/`p384` 0.14. `jsonwebtoken` 12.0.0 is that release, and it carries
+  `rsa ^0.10`, whose 0.10 series includes the crypto-bigint migration and
+  the constant-time mitigations recommended in
+  `draft-irtf-cfrg-rsa-guidance`. `deny.toml` now carries no advisory
+  waivers at all.
+
+  The fix was the one the waivers asked for rather than a workaround, and the
+  dependency graph *collapsed* rather than merely shifting. The old `rsa` 0.9
+  line dragged `num-bigint-dig`, `pkcs1` 0.7, `pkcs8` 0.10, `spki` 0.7 and
+  `rand` 0.8 into the build; the old `p256`/`p384` 0.13 line dragged a
+  second `sha2` 0.10, `hmac` 0.12 and `digest` 0.10 alongside it. What
+  remains is one `sha2`, one `hmac`, one `digest` and one `crypto-common` —
+  and eight `bans` skip entries were deleted because the duplicates they
+  described stopped existing.
+
+- **RUSTSEC-2026-0620 — `curve25519-dalek` — fixed.** (`2e4bfa3e`) A
+  scalar-multiplication bug in the AVX-512 backend, affecting every version
+  up to 5.0.0 inclusive. It reached this crate through
+  `jsonwebtoken` -> `ed25519-dalek` -> `curve25519-dalek`, and `jsonwebtoken`
+  12.0.0 moves `ed25519-dalek` to 3, which pulls `curve25519-dalek` 5.1.0.
+
+- **RUSTSEC-2026-0592 — `url` — fixed.** (`de877439`) A stack overflow in
+  `Url::origin()` on nested `blob:` URLs. `url` moves 2.5.8 -> 2.5.9.
+
+- **RUSTSEC-2026-0649, -0650 and -0659 — `serde_json` — fixed.**
+  (`de877439`) Deserializing `RawValue` from a map skips JSON validation;
+  parsing a `Value` from untrusted input can overflow the stack; and
+  deserialization of `bool` in a map key can produce a non-UTF-8 error
+  message. `serde_json` moves 1.0.151 -> 1.0.157 in all four lockfiles.
+
+### Changed
+
+- **`jsonwebtoken` 11.1.0 -> 12.0.0.** (`2e4bfa3e`, `Cargo.toml`) The
+  substantive dependency move of this release, for the reasons above. It
+  changes one API this crate uses: `EncodingKey::from_secret` is now
+  fallible, so an empty secret is a key error rather than a key that silently
+  verifies nothing. That is a better default, and the only call sites are in
+  the JWT test fixtures.
+
+- **`rmcp` 3.5.1 -> 3.12.1 in the interop fixture.**
+  (`crates/protocol-droid/tests/interop_rmcp/Cargo.toml`) Not published, not
+  part of the workspace, and never a consumer's problem — but CI scans its
+  lockfile with `--locked`, so its advisories are ours to fix. The bump
+  clears RUSTSEC-2026-0457 (an OAuth client SSRF filter that checks host
+  strings rather than resolved addresses), RUSTSEC-2026-0461 (an unbounded
+  tool schema cache in the Streamable HTTP server transport) and
+  RUSTSEC-2026-0462 (unbounded response body buffering in the Streamable
+  HTTP clients). All three are fixed in 3.9.0; the pin moved past that
+  because a pin that has just been moved is worth moving past the minimum
+  that fixes a bug. The interop API this crate uses did not move, and both
+  matrix tests pass unchanged.
+
+- **`pin-project-lite` 0.2.17 -> 0.2.19.** (`de877439`) 0.2.17 was yanked by
+  its author. Cleared in all four lockfiles.
+
+- **Routine dependency bumps.** (`de877439`) `jsonschema` 0.60.2 -> 0.63.2,
+  `sha2` 0.11.1 -> 0.11.3, `clap` 4.6.7 -> 4.6.10, `anyhow` 1.0.104 ->
+  1.0.105, `trybuild` 1.0.122 -> 1.0.125, `arc-swap` 1.9.3 -> 1.9.5, `syn`
+  3.0.9 -> 3.0.10, `ureq` 3.5.0 -> 3.5.2, and `toml` 1.1.8+spec-1.1.0 ->
+  1.2.0+spec-1.1.0. The `jsonschema` bump crosses a minor version, but it
+  is a dev-dependency: it validates generated values against the vendored
+  `schema.json` and nothing else, so the change is confined to the test
+  suite. `sha2` moves to 0.11.3 rather than the 0.11.2 that was asked for,
+  because 0.11.2 was yanked after that pull request opened.
+
+- **`@emnapi/runtime` and `@emnapi/core` are pinned to 1.11.3 in the
+  documentation site's workspace.** (`site/pnpm-workspace.yaml`) The `astro`
+  7.4.7 bump moves `@astrojs/check`'s `@emnapi/runtime` peer resolution from
+  1.11.3 to `2.0.0-beta.2`, and that beta is broken on its own terms: it
+  calls `bridge.deleteEnv`, which its own bridge does not implement, so
+  `astro check` dies before it type-checks a single file. The pin restores
+  the resolution the site had before the bump. Both packages have to move
+  together — pinning only the runtime trades the crash for a WASM import
+  failure.
+
 ## [0.8.0] — 2026-11-04
 
 ### Added
