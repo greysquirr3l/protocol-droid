@@ -1,3 +1,27 @@
 allowBuilds:
   esbuild: true
   sharp: true
+
+# `@emnapi/runtime` and `@emnapi/core` are pinned to the 1.11 line.
+#
+# `@napi-rs/wasm-runtime` declares its peer range as
+# `^1.7.1 || ^2.0.0-alpha.4`, so the resolver is free to pick the
+# 2.0.0 betas — and the astro 7.4.7 bump moves it there. The beta is
+# broken on its own terms: `@emnapi/runtime@2.0.0-beta.2` calls
+# `bridge.deleteEnv`, which that beta's own bridge does not implement,
+# so `astro check` dies with `TypeError: this.bridge.deleteEnv is not
+# a function` before it type-checks a single file.
+#
+# The pin is on the 1.11 line because that is what `@astrojs/check`
+# already resolved to before the astro bump, so this restores the
+# previous resolution rather than introducing a new one. Both packages
+# have to move together: `@emnapi/core@1.7.1` is old enough that the
+# WASM import fails with `Import #45 "env" "_emnapi_async_worker":
+# function import requires a callable`, so overriding only the runtime
+# trades one failure for another.
+#
+# When astro next moves, re-check whether the resolver still reaches
+# for the beta on its own. If it does not, delete these two lines.
+overrides:
+  '@emnapi/runtime': 1.11.3
+  '@emnapi/core': 1.11.3
