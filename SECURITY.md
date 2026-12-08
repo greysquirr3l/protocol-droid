@@ -316,6 +316,44 @@ RUSTSEC-2026-0620, the AVX-512 scalar multiplication bug.
 carries no advisory waivers at all. The waiver that lived there and its
 full reasoning are recorded in the 0.8.0 changelog.
 
+**RUSTSEC-2026-0592 — `url` — fixed as of 0.8.1.**
+
+A stack overflow in `Url::origin()` on nested `blob:` URLs. `url` moves
+2.5.8 -> 2.5.9. The crate is a direct dependency and is also reached
+through `reqwest` and `tower-http`, so this was reachable from any
+consumer that parses a URL.
+
+**RUSTSEC-2026-0649, -0650 and -0659 — `serde_json` — fixed as of 0.8.1.**
+
+Deserializing `RawValue` from a map skips JSON validation; parsing a
+`Value` from untrusted input can overflow the stack; and deserialization
+of `bool` in a map key can produce a non-UTF-8 error message. The first
+two are fixed in 1.0.157 and the third in 1.0.156.
+`serde_json` moves 1.0.151 -> 1.0.157.
+
+This one is worth a note on how it was found, because it says something
+about the advisory database rather than about the code. These three
+advisories were published *during* a release cycle, after the version
+had already been bumped and its CI had already run green. Nothing about
+the code changed; the ground truth did. The `supply chain` job fetches a
+fresh advisory database on every run for exactly this reason — a local
+`cargo deny` may answer from a stale cache and pass on an advisory that
+has since been published.
+
+**RUSTSEC-2026-0457, -0461 and -0462 — `rmcp` — fixed as of 0.8.1.**
+
+An OAuth client SSRF filter that checks host strings rather than resolved
+addresses; an unbounded tool schema cache in the Streamable HTTP server
+transport; and unbounded response body buffering in the Streamable HTTP
+clients. All three are fixed in 3.9.0, and the interop fixture's pin
+moves 3.5.1 -> 3.12.1.
+
+This crate is not published and is not a consumer's dependency — it
+exists so the interop matrix can cross-test `protocol-droid` against the
+official Rust SDK. It is here because CI scans its lockfile with
+`--locked`, the same way it scans the root lockfile. An advisory in a
+fixture is still an advisory in a graph somebody builds.
+
 ## Acknowledgements
 
 The threat model and the no-finding summary draw on the
