@@ -473,7 +473,7 @@ dependencies = [
 
 [[package]]
 name = "protocol-droid"
-version = "0.8.0"
+version = "0.8.1"
 dependencies = [
  "arc-swap",
  "hmac",
@@ -489,7 +489,7 @@ dependencies = [
 
 [[package]]
 name = "protocol-droid-macros"
-version = "0.8.0"
+version = "0.8.1"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -498,7 +498,7 @@ dependencies = [
 
 [[package]]
 name = "protocol-droid-schema"
-version = "0.8.0"
+version = "0.8.1"
 dependencies = [
  "serde",
  "serde_json",

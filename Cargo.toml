@@ -166,7 +166,32 @@ exclude = [
 # specification tells it to do. `without_idle_reaper()` restores the old
 # behaviour. The same release adds UTCP, ACP and the protocol-adapter bridge,
 # none of which changes an existing signature except `CrossBridgePeer::new`.
-version = "0.8.0"
+#
+# 0.8.1 is a patch, and the reason is that nothing a consumer writes changes.
+# It carries no API change and no behaviour change. What it carries is the
+# dependency work below, which is security fixes and routine bumps:
+#
+#   - `jsonwebtoken` 11.1.0 -> 12.0.0. This is the substantive one. It moves
+#     `rsa` to 0.10, `p256`/`p384` to 0.14 and `ed25519-dalek` to 3, which
+#     pulls `crypto-bigint` 0.7.11 and `curve25519-dalek` 5.1.0. That clears
+#     RUSTSEC-2026-0620 — the AVX-512 scalar multiplication bug in
+#     `curve25519-dalek`, which affects every version up to 5.0.0 — and it
+#     retires both advisories this project had been carrying waivers for.
+#     The graph collapsed rather than merely shifted: the old `rsa` 0.9 line
+#     dragged `num-bigint-dig`, `pkcs1` 0.7, `pkcs8` 0.10, `spki` 0.7 and
+#     `rand` 0.8 into the build, and the old `p256`/`p384` 0.13 line dragged a
+#     second `sha2` 0.10, `hmac` 0.12 and `digest` 0.10 alongside it. One
+#     `sha2`, one `hmac`, one `digest` and one `crypto-common` remain.
+#   - `url` 2.5.8 -> 2.5.9, for RUSTSEC-2026-0592 (a stack overflow in
+#     `Url::origin()` on nested `blob:` URLs).
+#   - `serde_json` 1.0.151 -> 1.0.157, for RUSTSEC-2026-0649, -0650 and
+#     -0659.
+#   - `pin-project-lite` 0.2.17 -> 0.2.19, which clears a yanked release in
+#     all four lockfiles.
+#
+# `deny.toml` now carries no advisory waivers at all. Both entries it used to
+# hold named the release that would retire them, and that release is this one.
+version = "0.8.1"
 edition = "2024"
 # Published MSRV floor. The `channel` in rust-toolchain.toml is the toolchain we
 # develop and test on; this is the oldest compiler a consumer may build against.
