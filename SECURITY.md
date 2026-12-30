@@ -13,10 +13,12 @@ guaranteed to be free of merge conflicts on the older minor.
 
 | Crate                    | Latest stable | Previous minor |
 | ------------------------ | ------------- | -------------- |
-| `protocol-droid-schema`  | `0.8`         | `0.7`          |
-| `protocol-droid`         | `0.8`         | `0.7`          |
-| `protocol-droid-macros`  | `0.8`         | `0.7`          |
-| `protocol-droid-cli`     | `0.8`         | `0.7`          |
+| `protocol-droid-schema`  | `0.8`         | none           |
+| `protocol-droid`         | `0.8`         | none           |
+| `protocol-droid-macros`  | `0.8`         | none           |
+| `protocol-droid-cli`     | `0.8`         | none           |
+
+0.7 left support on 2026-12-04, 30 days after 0.8.0 shipped.
 
 All four share one version — every member inherits `version` from
 `[workspace.package]`, so there is no series in which the crates
@@ -255,9 +257,28 @@ is honoured.
 
 ## Past advisories
 
-None. The repository's first release was tagged after the
-SECURITY-REVIEW audit in October 2026, and no vulnerability
-has been reported against a tagged release.
+**A `tools/call` could be answered with another call's result. Affects every
+published version from 0.3.0 up to and including 0.8.1. Fixed in 0.8.2.**
+
+The server records each `tools/call` result so that a retry replays it instead
+of running the tool twice. The key it recorded under was the session, the
+request id and the tool name. It left out the arguments and the caller, so two
+different calls could share a recording:
+
+- A client that reused a request id for the same tool with different arguments
+  got the earlier call's result.
+- A second authenticated caller who presented the same session id, request id
+  and tool name got the first caller's result.
+
+The tool's handler did not run in either case, so any check, limit or audit
+inside it was skipped. The key now covers the arguments and the caller as well.
+
+- **To fix it,** run `cargo update -p protocol-droid` and check that the
+  lockfile says 0.8.2 or newer. For the CLI, run
+  `cargo install protocol-droid-cli`. Versions before 0.8 need their
+  requirement moved to `0.8.2`; there is no backport.
+- **If you cannot upgrade yet,** pass `ServerBuilder::idempotency` a store that
+  never reports a completed key. Retries then run the tool again.
 
 ## Dependency advisories in the published graph
 

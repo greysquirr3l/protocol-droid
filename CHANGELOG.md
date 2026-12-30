@@ -9,10 +9,16 @@ checked against the code rather than taken on the changelog's word.
 
 ## [Unreleased]
 
+## [0.8.2] — 2026-12-29
+
+A security patch. Every published version up to and including 0.8.1 is
+affected by the first entry, so upgrade if you serve tools. No existing API
+changed.
+
 ### Security
 
 - **A `tools/call` is no longer answered with another call's result.**
-  (`crates/protocol-droid/src/domain/idempotency.rs`,
+  (`3e44fa26`, `crates/protocol-droid/src/domain/idempotency.rs`,
   `crates/protocol-droid/src/application/server/dispatch/mod.rs`) The replay
   key was the session, the request id and the tool name. A client that reused
   an id for the same tool with different arguments got the previous call's
@@ -20,13 +26,17 @@ checked against the code rather than taken on the changelog's word.
   the first caller's. In both cases the handler did not run, so any check,
   limit or audit inside it was skipped. The key now also covers the arguments
   and the caller, through the new `IdempotencyKey::for_tool_call`. A real
-  retry still replays. Confirmed in 0.7.0 and 0.8.1 with the default store;
-  until upgrading, supply a store with `ServerBuilder::idempotency` that never
+  retry still replays. Confirmed in 0.7.0 and 0.8.1 with the default store,
+  and every published version from 0.3.0 builds the key the same way. Until
+  upgrading, supply a store with `ServerBuilder::idempotency` that never
   reports a completed key.
+
+  If your store outlives the process, its recorded `tools/call` keys no longer
+  match after the upgrade. A retry that spans the upgrade runs the tool again.
 
 ### Changed
 
-- **Dependency updates, including two yanked releases.** `serde` 1.0.229 and
+- **Dependency updates, including two yanked releases.** (`bca51557`) `serde` 1.0.229 and
   `ecdsa` 0.17.0 were yanked, which failed the supply-chain check on every
   open PR; they move to 1.0.230 and 0.17.1. Also `tokio` 1.54.1 -> 1.55.1,
   `thiserror` 2.0.21 -> 2.0.27, `getrandom` 0.4.3 -> 0.4.4, and, outside the
@@ -34,9 +44,14 @@ checked against the code rather than taken on the changelog's word.
   1.0.128 and `ureq` 3.5.2 -> 3.6.1. `ureq` 3.6 switched its default TLS
   provider to `aws-lc-rs`, which needs cmake; `xtask` selects `ring` instead.
 - **Security updates in the docs site and the TypeScript interop fixture.**
-  `hono`, `fast-uri`, `semver`, `postcss-selector-parser`, `css-what` and
+  (`9e67811e`) `hono`, `fast-uri`, `semver`, `postcss-selector-parser`, `css-what` and
   `domutils` move past their advisories, and `esbuild` leaves the site's
   graph. None of these ship in a published crate.
+- **The four crates require each other at 0.8.2.** (`Cargo.toml`) 0.8.1 still
+  accepted 0.8.0 siblings, so upgrading `protocol-droid-cli` alone could have
+  kept a library without the fix.
+- **0.7 is no longer supported.** (`SECURITY.md`) Its 30-day window closed on
+  2026-12-04, so it gets no backport of the fix above.
 
 ## [0.8.1] — 2026-12-08
 

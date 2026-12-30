@@ -191,7 +191,16 @@ exclude = [
 #
 # `deny.toml` now carries no advisory waivers at all. Both entries it used to
 # hold named the release that would retire them, and that release is this one.
-version = "0.8.1"
+#
+# 0.8.2 is a patch, and it is a security fix. A `tools/call` that reused a
+# request id could be answered with another call's result, because the replay
+# key left out the arguments and the caller. `IdempotencyKey::for_tool_call` is
+# new; no existing signature moved.
+#
+# The internal versions below move with it, which 0.8.1 did not do. Left at
+# `0.8.0`, a new `protocol-droid-cli` could still resolve to a library that has
+# the bug.
+version = "0.8.2"
 edition = "2024"
 # Published MSRV floor. The `channel` in rust-toolchain.toml is the toolchain we
 # develop and test on; this is the oldest compiler a consumer may build against.
@@ -222,9 +231,9 @@ keywords = ["mcp", "jsonrpc", "model-context", "protocol"]
 # macros entry exists rather than the library naming `../protocol-droid-macros`
 # directly — one list to bump, and `cargo` cannot resolve a workspace
 # dependency for a crate the workspace forgot to declare.
-protocol-droid-schema = { path = "crates/protocol-droid-schema", version = "0.8.0" }
-protocol-droid-macros = { path = "crates/protocol-droid-macros", version = "0.8.0" }
-protocol-droid = { path = "crates/protocol-droid", version = "0.8.0" }
+protocol-droid-schema = { path = "crates/protocol-droid-schema", version = "0.8.2" }
+protocol-droid-macros = { path = "crates/protocol-droid-macros", version = "0.8.2" }
+protocol-droid = { path = "crates/protocol-droid", version = "0.8.2" }
 
 # MSRVs verified with `cargo info` against the 1.98 floor, not inferred from the
 # version the API stabilised in. See PROGRESS.md Accumulated Learnings.
