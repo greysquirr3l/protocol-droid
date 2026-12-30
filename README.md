@@ -139,6 +139,11 @@ cargo run -p protocol-droid-cli --all-features -- \
 protocol-droid = "0.8"
 ```
 
+**Upgrade to 0.8.2 if you serve tools.** Earlier versions could answer a
+`tools/call` with another call's result. An existing lockfile keeps the old
+version until you run `cargo update -p protocol-droid`. Details are in
+[SECURITY.md](SECURITY.md#past-advisories).
+
 The default build is `serde` + `stdio`, which is enough to *serve* over stdio
 and to speak every protocol revision. Everything else is a feature, because a
 consumer that links this as a library should not pay for a server it never
