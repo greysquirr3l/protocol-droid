@@ -25,3 +25,13 @@ allowBuilds:
 overrides:
   '@emnapi/runtime': 1.11.3
   '@emnapi/core': 1.11.3
+  # Security floors for transitive packages whose parents have not moved.
+  #
+  # svgo 4.1.0 (reached through astro) still asks for css-what 7 and
+  # css-select 6, and css-select 6 asks for domutils 3. The fixed releases
+  # are all one major up, so nothing in range picks them up. css-select 7
+  # is the release that moved to css-what 8 and domutils 4, so the three
+  # travel together. Delete these when svgo asks for css-select 7 itself.
+  css-select: ^7.0.0
+  css-what: ^8.1.0
+  domutils: ^4.1.0
