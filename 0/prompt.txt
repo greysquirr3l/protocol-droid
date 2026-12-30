@@ -1,0 +1,35 @@
+entire is installed now
+
+---
+
+entire sorted
+
+---
+
+121 merged i believe
+
+---
+
+close the outdated dependabbot PRs and prepare for a hotfix verrsion bump (Crate versions, SECURITY, CHANGELOG, README, etc...)
+
+---
+
+ok
+
+---
+
+draft the security notice.  I have no idea how to publish that
+
+---
+
+commit the release branch and open the PR
+
+---
+
+<task-notification>
+<task-id>bwbfk8jhy</task-id>
+<tool-use-id>toolu_01GkKy6cgRt4yo73stXZTwr4</tool-use-id>
+<output-file>/tmp/claude-1000/-home-ncampbell-Projects-rust-protocol-droid/65082c61-8660-462a-ae6a-23fc9d580883/tasks/bwbfk8jhy.output</output-file>
+<status>completed</status>
+<summary>Background command "Run the full preflight, interop suites and publish dry-runs" completed (exit code 0)</summary>
+</task-notification>
