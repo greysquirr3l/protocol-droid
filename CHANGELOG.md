@@ -24,6 +24,20 @@ checked against the code rather than taken on the changelog's word.
   until upgrading, supply a store with `ServerBuilder::idempotency` that never
   reports a completed key.
 
+### Changed
+
+- **Dependency updates, including two yanked releases.** `serde` 1.0.229 and
+  `ecdsa` 0.17.0 were yanked, which failed the supply-chain check on every
+  open PR; they move to 1.0.230 and 0.17.1. Also `tokio` 1.54.1 -> 1.55.1,
+  `thiserror` 2.0.21 -> 2.0.27, `getrandom` 0.4.3 -> 0.4.4, and, outside the
+  published crates, `jsonschema` 0.63.2 -> 0.67.0, `trybuild` 1.0.125 ->
+  1.0.128 and `ureq` 3.5.2 -> 3.6.1. `ureq` 3.6 switched its default TLS
+  provider to `aws-lc-rs`, which needs cmake; `xtask` selects `ring` instead.
+- **Security updates in the docs site and the TypeScript interop fixture.**
+  `hono`, `fast-uri`, `semver`, `postcss-selector-parser`, `css-what` and
+  `domutils` move past their advisories, and `esbuild` leaves the site's
+  graph. None of these ship in a published crate.
+
 ## [0.8.1] — 2026-12-08
 
 A patch. Nothing a consumer writes changes: no API moved, no behaviour moved,
