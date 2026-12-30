@@ -178,9 +178,9 @@ fn dispatcher(server: Server) -> Arc<Dispatcher> {
 
 /// A context for `version`, with request id `id`.
 ///
-/// The id is a parameter because dispatching twice under one id replays the
+/// The id is a parameter because repeating a call under one id replays the
 /// first answer through the idempotency record — correct, and a trap for a
-/// test that varies its arguments.
+/// test that means to run the tool twice.
 fn context(version: ProtocolVersion, id: &str) -> RequestContext {
     let peer = PeerSession::new(
         version,

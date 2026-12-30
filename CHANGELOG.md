@@ -9,6 +9,21 @@ checked against the code rather than taken on the changelog's word.
 
 ## [Unreleased]
 
+### Security
+
+- **A `tools/call` is no longer answered with another call's result.**
+  (`crates/protocol-droid/src/domain/idempotency.rs`,
+  `crates/protocol-droid/src/application/server/dispatch/mod.rs`) The replay
+  key was the session, the request id and the tool name. A client that reused
+  an id for the same tool with different arguments got the previous call's
+  answer, and a second authenticated caller presenting the same session id got
+  the first caller's. In both cases the handler did not run, so any check,
+  limit or audit inside it was skipped. The key now also covers the arguments
+  and the caller, through the new `IdempotencyKey::for_tool_call`. A real
+  retry still replays. Confirmed in 0.7.0 and 0.8.1 with the default store;
+  until upgrading, supply a store with `ServerBuilder::idempotency` that never
+  reports a completed key.
+
 ## [0.8.1] — 2026-12-08
 
 A patch. Nothing a consumer writes changes: no API moved, no behaviour moved,

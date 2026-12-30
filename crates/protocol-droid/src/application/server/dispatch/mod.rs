@@ -655,7 +655,7 @@ impl Dispatcher {
     }
 
     /// `tools/call`, through the server's own dispatch.
-    /// Runs one `tools/call`, at most once per request id.
+    /// Runs one `tools/call`, at most once per request id, caller and arguments.
     ///
     /// The order here is not a style choice; it is the claim:
     ///
@@ -705,20 +705,22 @@ impl Dispatcher {
         // its first request `1` — so the key carries both. Keying on the id
         // alone would answer one session's call with another's result.
         //
-        // It also has to carry *what* was asked. A request id is a label for
-        // one request, not a promise that the same id always names the same
-        // operation: JSON-RPC 2.0 lets a peer reuse ids across a sequence, and
-        // the conformance suite's client restarts its counter per scenario
-        // against a connection it never closes. Keyed on the id alone, the
-        // second `tools/call` a session receives is answered with the first
-        // one's recording — a valid `CallToolResult` carrying another tool's
-        // output, which the caller has no way to detect. Repeating the *same*
-        // tool still replays, which is the case a retry needs.
-        let key = IdempotencyKey::for_method_call(
+        // It also has to carry *what* was asked and *who* asked. A request id is
+        // a label for one request, not a promise that the same id always names
+        // the same operation: JSON-RPC 2.0 lets a peer reuse ids across a
+        // sequence, and the conformance suite's client restarts its counter per
+        // scenario against a connection it never closes. Leave out the tool or
+        // its arguments and a reused id is answered with another call's
+        // recording — a valid `CallToolResult`, which the caller has no way to
+        // tell from its own. Leave out the principal and a second caller holding
+        // the session id is answered with the first one's. Repeating the *same*
+        // call still replays, which is the case a retry needs.
+        let key = IdempotencyKey::for_tool_call(
             &ctx.peer().session(),
             ctx.request_id(),
-            "tools/call",
+            ctx.peer().auth().principal(),
             &name,
+            arguments.as_str(),
         );
         let token = match self.server.idempotency().claim(&key)? {
             // Recorded already. The answer is the recording, and the tool does

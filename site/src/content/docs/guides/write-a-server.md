@@ -151,7 +151,9 @@ registered or removed while the server is running is announced with
 ## How long a retry is remembered
 
 A `tools/call` retried after a dropped connection replays its recorded
-answer rather than running the tool again. The server keeps the last
+answer rather than running the tool again. A retry is the same request
+id, tool and arguments from the same signed-in caller in the same
+session; change any of them and the tool runs. The server keeps the last
 4 096 completed results; once full it drops the oldest finished one,
 never a call still running. A retry of something older than that window
 runs again.
