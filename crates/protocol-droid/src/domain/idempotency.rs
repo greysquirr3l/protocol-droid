@@ -51,12 +51,13 @@
 //! within one caller. That is the lock's job, and the lock lives in the
 //! adapter: see [`crate::application::idempotency`].
 
-use core::fmt;
+use core::fmt::{self, Write as _};
 use core::num::NonZeroUsize;
 use core::str::FromStr;
 use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
 
+use sha2::{Digest, Sha256};
 use thiserror::Error;
 
 use crate::domain::RequestId;
@@ -133,11 +134,11 @@ impl IdempotencyKey {
     /// carrying the wrong tool's output.
     ///
     /// Adding the method and the tool name makes the key identify *what was
-    /// asked* as well as *who asked and when*, so a genuinely repeated
-    /// `tools/call` for the same tool still replays, and a different tool under
-    /// a reused id runs. It cannot distinguish a *retry* of a different-argument
-    /// call under the same id, which is a caller violating JSON-RPC in the other
-    /// direction; treating that as a fresh call is the answer that loses less.
+    /// asked* as well as *who asked and when*, so a different target under a
+    /// reused id runs.
+    ///
+    /// It does not see the arguments or the caller. A `tools/call` needs both:
+    /// use [`Self::for_tool_call`].
     #[must_use]
     pub fn for_method_call(
         session: &SessionId,
@@ -148,6 +149,58 @@ impl IdempotencyKey {
         Self(Arc::from(
             format!("{session}/{id}/{method}/{target}").as_str(),
         ))
+    }
+
+    /// The key for one `tools/call`: the same call, by the same caller.
+    ///
+    /// A recorded answer is only a retry's answer if the question is the same
+    /// one. Without the arguments, a client that reuses an id for the same tool
+    /// is handed the previous call's result. Without the principal, a second
+    /// caller presenting the same session id is handed the first one's.
+    ///
+    /// `arguments` is compared as text, so pass one rendering consistently. A
+    /// client that resends a request repeats it exactly.
+    ///
+    /// Everything a peer controls goes through the digest with its length in
+    /// front, so no choice of id, name or argument can be made to read as a
+    /// different call. The digest also keeps arguments out of the key, which a
+    /// store may write down.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use protocol_droid::domain::RequestId;
+    /// use protocol_droid::domain::idempotency::IdempotencyKey;
+    /// use protocol_droid::domain::session::SessionId;
+    ///
+    /// let (session, id) = (SessionId::new(1), RequestId::text("7"));
+    /// let key = |who, arguments| {
+    ///     IdempotencyKey::for_tool_call(&session, &id, who, "find", arguments)
+    /// };
+    /// assert_eq!(key("ann", r#"{"q":"a"}"#), key("ann", r#"{"q":"a"}"#));
+    /// assert_ne!(key("ann", r#"{"q":"a"}"#), key("ann", r#"{"q":"b"}"#));
+    /// assert_ne!(key("ann", r#"{"q":"a"}"#), key("bob", r#"{"q":"a"}"#));
+    /// ```
+    #[must_use]
+    pub fn for_tool_call(
+        session: &SessionId,
+        id: &RequestId,
+        principal: &str,
+        tool: &str,
+        arguments: &str,
+    ) -> Self {
+        let mut digest = Sha256::new();
+        for part in [id.to_string().as_str(), principal, tool, arguments] {
+            digest.update(part.len().to_string());
+            digest.update(":");
+            digest.update(part);
+        }
+        let mut key = format!("{session}/tools/call/");
+        for byte in digest.finalize() {
+            // Writing to a `String` cannot fail.
+            let _ = write!(key, "{byte:02x}");
+        }
+        Self::new(key)
     }
 
     /// The key as a string.
@@ -910,5 +963,24 @@ mod tests {
             ));
         }
         Ok(())
+    }
+
+    /// Text moved from one part to its neighbour is a different call.
+    #[test]
+    fn a_tool_call_key_keeps_its_parts_apart() {
+        let session = crate::domain::session::SessionId::new(1);
+        let key = |id: &str, who: &str, tool: &str, arguments: &str| {
+            IdempotencyKey::for_tool_call(&session, &RequestId::text(id), who, tool, arguments)
+        };
+        let base = key("1", "ann", "find", "{}");
+        assert_eq!(base, key("1", "ann", "find", "{}"));
+        for other in [
+            key("1a", "nn", "find", "{}"),
+            key("1", "annf", "ind", "{}"),
+            key("1", "ann", "find{", "}"),
+            key("1/ann", "", "find", "{}"),
+        ] {
+            assert_ne!(base, other);
+        }
     }
 }

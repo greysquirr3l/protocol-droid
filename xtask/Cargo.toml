@@ -30,6 +30,8 @@ clap = { workspace = true }
 serde_json = { workspace = true }
 # Blocking HTTP with rustls. MSRV 1.85, below this workspace's 1.98 floor.
 ureq = { workspace = true }
+# Supplies the `ring` provider ureq is built without. See the workspace manifest.
+rustls = { workspace = true }
 
 # Needed only to compile the manifest model, which `spec_manifest.rs` includes by
 # `#[path]` rather than depending on `protocol-droid-schema` — see that module

@@ -107,8 +107,21 @@ struct RefreshCitedArgs {
     ids: Vec<String>,
 }
 
+/// `ureq` is built without a cryptographic provider, so an HTTPS request fails
+/// until one is installed for the process.
+#[expect(
+    deprecated,
+    reason = "rustls deprecates `ring` for lacking post-quantum key exchange; xtask only downloads public spec files, and `aws-lc-rs` would need cmake on every CI OS"
+)]
+fn install_tls_provider() -> Result<()> {
+    rustls::crypto::ring::default_provider()
+        .install_default()
+        .map_err(|_| anyhow::anyhow!("a TLS provider is already installed for this process"))
+}
+
 fn main() -> Result<()> {
     let cli = Cli::parse();
+    install_tls_provider()?;
     match &cli.command {
         Command::RefreshSpec(args) => {
             let spec_root = refresh::locate_spec_root()?;

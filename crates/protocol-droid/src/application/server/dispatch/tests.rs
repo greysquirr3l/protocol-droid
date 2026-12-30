@@ -795,6 +795,90 @@ async fn the_same_request_id_on_another_session_is_not_a_retry() -> Result<(), T
     Ok(())
 }
 
+/// A dispatcher over one tool that answers with its caller and arguments.
+fn echo_dispatcher() -> Result<Dispatcher, TestError> {
+    let handler: ToolHandler = Arc::new(|ctx, args| {
+        let who = ctx.peer().auth().principal().to_owned();
+        Box::pin(async move {
+            JsonObject::new(format!(r#"{{"who":"{who}","asked":{}}}"#, args.as_str()))
+                .unwrap_or_default()
+        })
+    });
+    Ok(Dispatcher::new(Arc::new(
+        Server::builder("test")
+            .tool(charge_tool()?, handler)
+            .build(),
+    )))
+}
+
+/// A reused id with other arguments is another question, and gets its own
+/// answer rather than the last one's.
+#[tokio::test]
+async fn a_reused_id_with_other_arguments_runs() -> Result<(), TestError> {
+    let version = ProtocolVersion::V2025_06_18;
+    let dispatcher = echo_dispatcher()?;
+    let peer = peer(version, ScopeSet::all(), caps(version));
+
+    for customer in ["first", "second"] {
+        let params = JsonObject::new(format!(
+            r#"{{"name":"charge","arguments":{{"customer":"{customer}"}}}}"#
+        ))?;
+        let answer = dispatcher
+            .dispatch(&ctx(&peer), "tools/call", &params)
+            .await?;
+        assert_eq!(
+            parsed(&answer)?.pointer("/asked/customer"),
+            Some(&serde_json::json!(customer))
+        );
+    }
+    Ok(())
+}
+
+/// Two callers presenting one session id do not share answers.
+#[tokio::test]
+async fn a_recording_is_not_replayed_to_another_caller() -> Result<(), TestError> {
+    let version = ProtocolVersion::V2025_06_18;
+    let dispatcher = echo_dispatcher()?;
+    let params = JsonObject::new(r#"{"name":"charge","arguments":{"n":1}}"#)?;
+
+    for who in ["ann", "bob"] {
+        let peer = peer(version, ScopeSet::all(), caps(version))
+            .with_auth(AuthContext::new(who, ScopeSet::all()));
+        let answer = dispatcher
+            .dispatch(&ctx(&peer), "tools/call", &params)
+            .await?;
+        assert_eq!(parsed(&answer)?.get("who"), Some(&serde_json::json!(who)));
+    }
+    Ok(())
+}
+
+/// A retry whose members arrive in another order is still the same call.
+#[tokio::test]
+async fn a_retry_replays_whatever_order_its_members_are_in() -> Result<(), TestError> {
+    let count = Arc::new(AtomicUsize::new(0));
+    let seen = Arc::clone(&count);
+    let handler: ToolHandler = Arc::new(move |_ctx, _args| {
+        seen.fetch_add(1, Ordering::SeqCst);
+        Box::pin(async { JsonObject::new(r#"{"charged":true}"#).unwrap_or_default() })
+    });
+    let dispatcher = Dispatcher::new(Arc::new(
+        Server::builder("test")
+            .tool(charge_tool()?, handler)
+            .build(),
+    ));
+    let version = ProtocolVersion::V2025_06_18;
+    let peer = peer(version, ScopeSet::all(), caps(version));
+
+    for arguments in [r#"{"a":1,"b":2}"#, r#"{ "b": 2, "a": 1 }"#] {
+        let params = JsonObject::new(format!(r#"{{"name":"charge","arguments":{arguments}}}"#))?;
+        let _ = dispatcher
+            .dispatch(&ctx(&peer), "tools/call", &params)
+            .await?;
+    }
+    assert_eq!(count.load(Ordering::SeqCst), 1);
+    Ok(())
+}
+
 /// A store that remembers the order it was driven in.
 ///
 /// The black-box tests above prove what a retry gets; this proves the
